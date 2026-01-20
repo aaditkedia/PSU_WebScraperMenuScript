@@ -2,6 +2,8 @@ const axios = require('axios');
 const cheerio = require('cheerio');
 const createCsvWriter = require('csv-writer').createObjectCsvWriter;
 const pLimit = require('p-limit').default;
+const fs = require('fs');
+const path = require('path');
 
 class OptimizedPSUScraper {
   constructor(config = {}) {
@@ -321,14 +323,196 @@ class OptimizedPSUScraper {
     console.log('\n' + '='.repeat(80));
   }
 
+  // Parse serving size to extract weight in grams
+  parseServingSize(servingSize) {
+    if (!servingSize || servingSize === 'N/A' || typeof servingSize !== 'string') {
+      return null;
+    }
+    
+    const normalized = servingSize.toLowerCase().trim();
+    
+    // Extract number (handles decimals and fractions)
+    const numberMatch = normalized.match(/(\d+\.?\d*)\s*(?:g|gram|grams|oz|ounce|ounces|cup|cups|ml|milliliter|milliliters|l|liter|liters)/i);
+    if (!numberMatch) {
+      // Try to extract just a number
+      const simpleMatch = normalized.match(/(\d+\.?\d*)/);
+      if (simpleMatch) {
+        return parseFloat(simpleMatch[1]); // Assume grams if no unit
+      }
+      return null;
+    }
+    
+    const value = parseFloat(numberMatch[1]);
+    const unit = normalized.substring(numberMatch[0].length - normalized.length + numberMatch[1].length).trim();
+    
+    // Convert to grams
+    if (unit.includes('oz') || unit.includes('ounce')) {
+      return value * 28.35; // 1 oz = 28.35g
+    } else if (unit.includes('cup')) {
+      return value * 240; // Approximate: 1 cup ≈ 240g
+    } else if (unit.includes('ml') || unit.includes('milliliter') || unit.includes('l') || unit.includes('liter')) {
+      return value; // Assume 1ml ≈ 1g for most foods
+    } else {
+      return value; // Assume grams
+    }
+  }
+
+  // Calculate High Protein Score (0-100)
+  calculateHighProteinScore(item) {
+    // Return 0 if no protein data (can't score without protein)
+    if (!item.protein) return 0;
+    
+    let score = 0;
+    
+    // Protein content (0-35 points)
+    if (item.protein >= 30) score += 35;
+    else if (item.protein >= 20) score += 25;
+    else if (item.protein >= 15) score += 18;
+    else if (item.protein >= 10) score += 10;
+    else score += 5;
+    
+    // Protein-to-calorie ratio (0-30 points)
+    if (item.calories && item.calories > 0) {
+      const proteinRatio = item.protein / item.calories;
+      if (proteinRatio >= 0.15) score += 30;
+      else if (proteinRatio >= 0.10) score += 22;
+      else if (proteinRatio >= 0.07) score += 12;
+      else if (proteinRatio >= 0.05) score += 6;
+    }
+    
+    // Serving size / Satiety factor (0-20 points)
+    const servingSizeGrams = this.parseServingSize(item.servingSize);
+    if (servingSizeGrams) {
+      const proteinPerGram = item.protein / servingSizeGrams;
+      if (servingSizeGrams >= 200 && proteinPerGram >= 0.1) score += 20;
+      else if (servingSizeGrams >= 150 && proteinPerGram >= 0.08) score += 15;
+      else if (servingSizeGrams >= 100 && proteinPerGram >= 0.06) score += 10;
+      else if (servingSizeGrams >= 50) score += 5;
+    }
+    
+    // Moderate calories bonus (0-10 points)
+    if (item.calories) {
+      if (item.calories >= 300 && item.calories <= 600) score += 10;
+      else if (item.calories >= 250 && item.calories <= 700) score += 7;
+      else if (item.calories >= 200 && item.calories <= 800) score += 4;
+    }
+    
+    // Low carb/fat bonus (0-5 points)
+    const carbs = item.totalCarb || 0;
+    const fat = item.totalFat || 0;
+    if (carbs < 30 && fat < 15) score += 5;
+    else if (carbs < 40 && fat < 20) score += 3;
+    
+    return Math.min(100, Math.round(score));
+  }
+
+  // Calculate Weight Loss Score (0-100)
+  calculateWeightLossScore(item) {
+    let score = 0;
+    
+    // Low calories (0-25 points)
+    if (item.calories) {
+      if (item.calories < 300) score += 25;
+      else if (item.calories <= 400) score += 20;
+      else if (item.calories <= 500) score += 12;
+      else if (item.calories <= 600) score += 4;
+      else score -= 5;
+      
+      // Calorie density / Serving size factor (0-20 points)
+      const servingSizeGrams = this.parseServingSize(item.servingSize);
+      if (servingSizeGrams && servingSizeGrams > 0) {
+        const calorieDensity = item.calories / servingSizeGrams;
+        if (servingSizeGrams >= 200 && calorieDensity < 1.5) score += 20;
+        else if (servingSizeGrams >= 150 && calorieDensity < 2.0) score += 15;
+        else if (servingSizeGrams >= 100 && calorieDensity < 2.5) score += 10;
+        else if (servingSizeGrams >= 50 && calorieDensity < 3.0) score += 5;
+        if (calorieDensity > 4.0) score -= 5;
+      }
+    }
+    
+    // High protein (0-20 points)
+    if (item.protein) {
+      if (item.protein >= 25) score += 20;
+      else if (item.protein >= 20) score += 16;
+      else if (item.protein >= 15) score += 12;
+      else if (item.protein >= 10) score += 8;
+      else if (item.protein >= 5) score += 4;
+    }
+    
+    // High fiber (0-15 points)
+    if (item.dietaryFiber) {
+      if (item.dietaryFiber >= 8) score += 15;
+      else if (item.dietaryFiber >= 5) score += 10;
+      else if (item.dietaryFiber >= 3) score += 5;
+    }
+    
+    // Low sugar (0-10 points)
+    if (item.sugars !== null && item.sugars !== undefined) {
+      if (item.sugars < 5) score += 10;
+      else if (item.sugars < 10) score += 7;
+      else if (item.sugars < 15) score += 4;
+      else if (item.sugars > 25) score -= 5;
+    }
+    
+    // Low fat (0-5 points)
+    if (item.totalFat !== null && item.totalFat !== undefined) {
+      if (item.totalFat < 10) score += 5;
+      else if (item.totalFat < 15) score += 3;
+      else if (item.totalFat < 20) score += 2;
+      else if (item.totalFat > 30) score -= 3;
+    }
+    
+    // Low sodium (0-5 points)
+    if (item.sodium !== null && item.sodium !== undefined) {
+      if (item.sodium < 300) score += 5;
+      else if (item.sodium < 500) score += 3;
+      else if (item.sodium > 1000) score -= 3;
+    }
+    
+    return Math.max(0, Math.min(100, Math.round(score)));
+  }
+
   async saveToCsv(filename) {
     if (this.menuData.length === 0) {
       console.log('No data to save.');
       return;
     }
 
+    // Calculate diet scores for all items
+    console.log('\nCalculating diet scores...');
+    const dataWithScores = this.menuData.map(item => ({
+      ...item,
+      highProteinScore: this.calculateHighProteinScore(item),
+      weightLossScore: this.calculateWeightLossScore(item)
+    }));
+    console.log(`Calculated scores for ${dataWithScores.length} items`);
+
+    // Delete old CSV files before creating a new one
+    try {
+      // CSV files are saved to root directory (parent of scripts/)
+      const rootDir = path.join(__dirname, '..');
+      const files = fs.readdirSync(rootDir);
+      const oldCsvFiles = files.filter(f => f.startsWith('psu_menu_') && f.endsWith('.csv'));
+      
+      if (oldCsvFiles.length > 0) {
+        console.log(`\nDeleting ${oldCsvFiles.length} old CSV file(s)...`);
+        oldCsvFiles.forEach(file => {
+          try {
+            fs.unlinkSync(path.join(rootDir, file));
+            console.log(`  Deleted: ${file}`);
+          } catch (err) {
+            console.error(`  Error deleting ${file}:`, err.message);
+          }
+        });
+      }
+    } catch (error) {
+      console.error('Error cleaning up old CSV files:', error.message);
+    }
+
     const defaultFilename = `psu_menu_${new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5)}.csv`;
-    const outputFilename = filename || defaultFilename;
+    // Save CSV files to root directory (parent of scripts/)
+    const rootDir = path.join(__dirname, '..');
+    const outputFilename = filename ? path.join(rootDir, filename) : path.join(rootDir, defaultFilename);
 
     try {
       const csvWriter = createCsvWriter({
@@ -351,14 +535,16 @@ class OptimizedPSUScraper {
           { id: 'dietaryFiber', title: 'Dietary Fiber (g)' },
           { id: 'sugars', title: 'Sugars (g)' },
           { id: 'protein', title: 'Protein (g)' },
+          { id: 'highProteinScore', title: 'High Protein Score' },
+          { id: 'weightLossScore', title: 'Weight Loss Score' },
           { id: 'scrapedAt', title: 'Scraped At' },
         ],
       });
 
-      await csvWriter.writeRecords(this.menuData);
+      await csvWriter.writeRecords(dataWithScores);
       
       console.log(`\nData saved to: ${outputFilename}`);
-      console.log(`Total records: ${this.menuData.length}`);
+      console.log(`Total records: ${dataWithScores.length}`);
 
       // Show summary statistics
       const campuses = new Set(this.menuData.map(item => item.campus)).size;

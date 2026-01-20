@@ -2,11 +2,11 @@
   "name": "psu-menu-scraper",
   "version": "1.0.0",
   "description": "Optimized PSU Menu Scraper with nutrition data",
-  "main": "server.js",
+  "main": "src/server.js",
   "scripts": {
     "build": "tsc",
-    "start": "node server.js",
-    "scrape": "node scraper.js",
+    "start": "node src/server.js",
+    "scrape": "node scripts/scraper.js",
     "dev": "ts-node src/index.ts",
     "test": "ts-node src/test.ts"
   },

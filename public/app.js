@@ -110,6 +110,15 @@ async function loadMenuData() {
     const response = await fetch(url);
     const data = await response.json();
     allData = { ...allData, ...data };
+    
+    // Debug: Check if scores are in the data
+    if (data.items && data.items.length > 0) {
+      console.log('First item scores:', {
+        highProteinScore: data.items[0].highProteinScore,
+        weightLossScore: data.items[0].weightLossScore,
+        item: data.items[0].item
+      });
+    }
 
     // Update filter dropdowns on first load
     if (document.getElementById('campusFilter').children.length <= 1) {
@@ -178,6 +187,15 @@ function displayResults(data) {
   resultsDiv.appendChild(fragment);
 }
 
+// Get score category for styling
+function getScoreCategory(score) {
+  if (score === null || score === undefined) return null;
+  if (score >= 80) return 'excellent';
+  if (score >= 60) return 'good';
+  if (score >= 40) return 'fair';
+  return 'poor';
+}
+
 // Create item card
 function createItemCard(item) {
   const calorieInfo = item.calories ? `${item.calories} cal` : 'N/A';
@@ -190,6 +208,29 @@ function createItemCard(item) {
       <strong>Calories</strong>
       <span>${calorieInfo}</span>
     </div>
+  `;
+
+  // Add diet scores right after calories - always show if they exist
+  if (item.highProteinScore !== null && item.highProteinScore !== undefined && item.highProteinScore >= 0) {
+    const proteinCategory = getScoreCategory(item.highProteinScore);
+    nutritionHTML += `
+      <div class="nutrition-item diet-score-item protein ${proteinCategory || ''}">
+        <strong>High Protein Score</strong>
+        <span>${Math.round(item.highProteinScore)}</span>
+      </div>
+    `;
+  }
+  if (item.weightLossScore !== null && item.weightLossScore !== undefined && item.weightLossScore >= 0) {
+    const weightLossCategory = getScoreCategory(item.weightLossScore);
+    nutritionHTML += `
+      <div class="nutrition-item diet-score-item weightloss ${weightLossCategory || ''}">
+        <strong>Weight Loss Score</strong>
+        <span>${Math.round(item.weightLossScore)}</span>
+      </div>
+    `;
+  }
+
+  nutritionHTML += `
     <div class="nutrition-item">
       <strong>Protein</strong>
       <span>${proteinInfo}</span>

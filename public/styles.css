@@ -238,6 +238,77 @@ body {
     color: var(--success-color);
 }
 
+/* Diet Score Badges */
+.diet-scores {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+
+.diet-score {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.85em;
+    font-weight: 600;
+}
+
+.diet-score-label {
+    font-size: 0.75em;
+    opacity: 0.8;
+}
+
+.diet-score-value {
+    font-size: 1.1em;
+}
+
+/* High Protein Score Colors */
+.diet-score.protein {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.diet-score.protein.excellent {
+    background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+}
+
+.diet-score.protein.good {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.diet-score.protein.fair {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+
+.diet-score.protein.poor {
+    background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+}
+
+/* Weight Loss Score Colors */
+.diet-score.weightloss {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    color: white;
+}
+
+.diet-score.weightloss.excellent {
+    background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+}
+
+.diet-score.weightloss.good {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.diet-score.weightloss.fair {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+
+.diet-score.weightloss.poor {
+    background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+}
+
 .nutrition-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -262,6 +333,60 @@ body {
 
 .nutrition-item span {
     color: var(--text-color);
+}
+
+/* Diet score items in nutrition grid */
+.nutrition-item.diet-score-item {
+    font-weight: 600;
+}
+
+.nutrition-item.diet-score-item.protein.excellent {
+    background: linear-gradient(135deg, rgba(17, 153, 142, 0.15) 0%, rgba(56, 239, 125, 0.15) 100%);
+    border-left: 4px solid #11998e;
+}
+
+.nutrition-item.diet-score-item.protein.good {
+    background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%);
+    border-left: 4px solid #667eea;
+}
+
+.nutrition-item.diet-score-item.protein.fair {
+    background: linear-gradient(135deg, rgba(240, 147, 251, 0.15) 0%, rgba(245, 87, 108, 0.15) 100%);
+    border-left: 4px solid #f093fb;
+}
+
+.nutrition-item.diet-score-item.protein.poor {
+    background: linear-gradient(135deg, rgba(250, 112, 154, 0.15) 0%, rgba(254, 225, 64, 0.15) 100%);
+    border-left: 4px solid #fa709a;
+}
+
+.nutrition-item.diet-score-item.weightloss.excellent {
+    background: linear-gradient(135deg, rgba(17, 153, 142, 0.15) 0%, rgba(56, 239, 125, 0.15) 100%);
+    border-left: 4px solid #11998e;
+}
+
+.nutrition-item.diet-score-item.weightloss.good {
+    background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%);
+    border-left: 4px solid #667eea;
+}
+
+.nutrition-item.diet-score-item.weightloss.fair {
+    background: linear-gradient(135deg, rgba(240, 147, 251, 0.15) 0%, rgba(245, 87, 108, 0.15) 100%);
+    border-left: 4px solid #f093fb;
+}
+
+.nutrition-item.diet-score-item.weightloss.poor {
+    background: linear-gradient(135deg, rgba(250, 112, 154, 0.15) 0%, rgba(254, 225, 64, 0.15) 100%);
+    border-left: 4px solid #fa709a;
+}
+
+.nutrition-item.diet-score-item strong {
+    color: var(--primary-color);
+}
+
+.nutrition-item.diet-score-item span {
+    font-size: 1.1em;
+    font-weight: 700;
 }
 
 .no-data {
